@@ -1,0 +1,40 @@
+# Local builds and test output
+/bin/
+/dist/
+/skillvigil
+/skillvigil.exe
+*.test
+*.test.exe
+/coverage.out
+/coverage.html
+private.txt
+private.md
+
+# Advisory caches, staging and downloads
+/.skillvigil/
+/db/
+*.db
+*.db.lock
+*.db.tmp*
+*.part
+*.download
+/all.zip
+
+# Local credentials
+.env
+.env.*
+!.env.example
+/secrets/
+*.pem
+*.key
+
+# Generated reports and baselines
+/reports/
+/report.json
+/report.html
+/*.sarif
+/baseline.json
+
+# Keep synthetic fixtures visible
+!/testdata/
+!/testdata/**
