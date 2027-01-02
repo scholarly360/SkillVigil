@@ -1,0 +1,2 @@
+# Synthetic pin for the local OSV fixture.
+Sample_Lib==2.0rc1

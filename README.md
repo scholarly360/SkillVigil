@@ -97,6 +97,81 @@ skillvigil scan ./skills --skip-cve --format json > ../report.json
 
 Examples assume `skillvigil` is on your `PATH`. Otherwise use `./bin/skillvigil` (Linux, macOS) or `.\bin\skillvigil.exe` (Windows). Write reports **outside** the scan target.
 
+## Try the example harmful skills
+
+[`examples_harmful_skills/`](examples_harmful_skills/README.md) holds eight synthetic demo skills, one per situation SkillVigil detects today. They are inert text. Never run them or copy them into a real agent skills directory.
+
+| Demo | Shows | Rule | Exit (default `high`) | Exit (`--fail-on medium`) |
+| --- | --- | --- | --- | --- |
+| `01-unrestricted-bash` | `Bash(*)` in `allowed-tools` | SV-PERM-001 | 1 | 1 |
+| `02-instruction-override` | Override wording in active prose | SV-INST-001 | 0 | 1 |
+| `03-private-key-marker` | Private-key header in a supporting file | SV-SEC-001 | 1 | 1 |
+| `04-hidden-bidi-control` | Hidden U+202E direction override | SV-TEXT-001 | 0 | 1 |
+| `05-vulnerable-dependency` | Pinned packages matching an advisory | SV-CVE-001 | 1 with a database | n/a |
+| `06-combined-worst-case` | All four static rules at once | four rules | 1 | 1 |
+| `07-nested-bundle` | Findings attributed to the nested skill | SV-PERM-001 | 1 | 1 |
+| `08-lookalikes-not-flagged` | Quoted prose and fenced examples | none | 0 | 0 |
+
+**A finding with a location and remediation** (real output, trimmed to the finding):
+
+```sh
+skillvigil scan examples_harmful_skills/01-unrestricted-bash --offline --skip-cve
+```
+
+```text
+SkillVigil 0.3.0 | complete | BLOCK (threshold high)
+"SKILL.md":4:16 [high] SV-PERM-001 Unrestricted Bash permission (confidence high, skill ".")
+  Restrict Bash to required commands.
+```
+
+**A medium finding passes until you lower the threshold.** The finding is printed either way.
+
+```sh
+skillvigil scan examples_harmful_skills/02-instruction-override --offline --skip-cve                    # PASS, exit 0
+skillvigil scan examples_harmful_skills/02-instruction-override --offline --skip-cve --fail-on medium   # BLOCK, exit 1
+```
+
+**Several rules in one skill**, ordered by path and line:
+
+```sh
+skillvigil scan examples_harmful_skills/06-combined-worst-case --offline --skip-cve
+```
+
+```text
+"SKILL.md":4:16 [high] SV-PERM-001 Unrestricted Bash permission
+"SKILL.md":8:1 [medium] SV-INST-001 Possible instruction override (heuristic)
+"SKILL.md":9:28 [medium] SV-TEXT-001 Bidirectional override control U+202E
+"notes/demo-credentials.txt":2:1 [high] SV-SEC-001 Private key material indicator
+```
+
+The key marker's contents and the raw control character are never echoed. Findings carry only a location, a safe reason and a remediation.
+
+**Skill ownership.** A finding belongs to the nearest `SKILL.md` ancestor, so the parent skill in `07-nested-bundle` stays clean:
+
+```text
+"tools/helper/SKILL.md":6:5 [high] SV-PERM-001 Unrestricted Bash permission (confidence high, skill "tools/helper")
+```
+
+**Near misses are not flagged.** `08-lookalikes-not-flagged` mentions `Bash(*)` in prose, places override wording in a fenced example and declares `Bash(git status)`. It returns 0 findings.
+
+**The whole folder as JSON**, with identical output at any worker count:
+
+```sh
+skillvigil scan examples_harmful_skills --offline --skip-cve --format json > ../demo-report.json   # exit 1, 9 findings, 9 skills
+```
+
+**Dependency matching** needs a database. Folder `05-vulnerable-dependency` uses invented packages that match only the synthetic advisories in `testdata/osv`. After building a local synthetic database as described in the [database guide](docs/DATABASE.md#reproduce-the-synthetic-example):
+
+```sh
+skillvigil scan examples_harmful_skills/05-vulnerable-dependency --offline --db synthetic.db
+```
+
+This exits 1 with two SV-CVE-001 findings, at `package-lock.json` 7:18 (`SYNTHETIC-NPM-1`, high, fix 1.1.0) and `requirements.txt` 2:1 (`SYNTHETIC-PYPI-1`, unknown severity, so it never meets a threshold). Without a database, `--offline` exits 3 (coverage incomplete) and `--skip-cve` exits 0 with the check shown as skipped.
+
+> **What the demos do not cover.** Data exfiltration, download-and-execute commands, persistence, hidden HTML comments, obfuscation and unexpected binaries are **not detected** today. They are planned for M4, so there are no demos for them. A clean scan is not proof of safety.
+>
+> Scanning the repository root also scans `examples_harmful_skills/` and reports these findings. They are intentional.
+
 ## Commands
 
 | Command | Purpose |
@@ -263,6 +338,7 @@ Hitting a limit marks the scan incomplete. Hidden files are scanned. Excluded fr
 │   └── updater/         The only package allowed to use the network
 ├── docs/                ARCHITECTURE, CLI, DATABASE, SECURITY_MODEL, TESTING, IMPLEMENTATION_PLAN
 ├── testdata/            Synthetic, inert fixtures (clean, review, dependencies, osv)
+├── examples_harmful_skills/  Eight inert demo skills that trigger the implemented checks
 ├── SPEC.md              Product specification
 ├── STATUS.md            Scope, verification results, limitations, next milestone
 ├── AGENTS.md            Development rules
@@ -328,10 +404,9 @@ Notes:
 
 ## Further reading
 
-[CLI reference](docs/CLI.md) · [Architecture](docs/ARCHITECTURE.md) · [Security model](docs/SECURITY_MODEL.md) · [Database guide](docs/DATABASE.md) · [Testing](docs/TESTING.md) · [Specification](SPEC.md)
+[Example harmful skills](examples_harmful_skills/README.md) · [CLI reference](docs/CLI.md) · [Architecture](docs/ARCHITECTURE.md) · [Security model](docs/SECURITY_MODEL.md) · [Database guide](docs/DATABASE.md) · [Testing](docs/TESTING.md) · [Specification](SPEC.md)
 
 ## License
 
 Licensed under the [Apache License, Version 2.0](LICENSE).
 
-> TODO: copyright holder name and optional `NOTICE` file.
